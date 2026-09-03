@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import api from '@/src/services/api';
+import { ErrorFallback } from '@/components/error-fallback';
 
 interface Crop {
   id: number;
@@ -30,6 +31,9 @@ export default function CropsScreen() {
   const [crops, setCrops] = useState<Crop[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
+  const [retryCount, setRetryCount] = useState(0);
   
   // Modal & Form State
   const [modalVisible, setModalVisible] = useState(false);
@@ -40,11 +44,21 @@ export default function CropsScreen() {
   const [submitting, setSubmitting] = useState(false);
 
   const fetchCrops = async () => {
+    setLoading(true);
+    setError(false);
+    setErrorMessage(undefined);
     try {
       const response = await api.get('/crops');
       setCrops(response.data);
-    } catch (error) {
-      Alert.alert('Error', 'Failed to fetch crops list.');
+    } catch (err: any) {
+      setError(true);
+      if (err?.response?.status === 401) {
+        setErrorMessage('Authentication required. Please log in first to view your crop list.');
+      } else {
+        setErrorMessage(
+          err?.response?.data?.detail || 'Unable to connect to the server. Please check your internet connection or verify the backend server at http://127.0.0.1:8000.'
+        );
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -53,7 +67,7 @@ export default function CropsScreen() {
 
   useEffect(() => {
     fetchCrops();
-  }, []);
+  }, [retryCount]);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -151,6 +165,8 @@ export default function CropsScreen() {
           <ActivityIndicator size="large" color="#1b5e20" />
           <Text style={styles.loadingText}>Loading your crops...</Text>
         </View>
+      ) : error ? (
+        <ErrorFallback message={errorMessage} onRetry={() => setRetryCount((prev) => prev + 1)} />
       ) : crops.length === 0 ? (
         <ScrollView
           contentContainerStyle={styles.emptyContainer}

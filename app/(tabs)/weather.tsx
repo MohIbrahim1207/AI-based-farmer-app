@@ -3,14 +3,22 @@ import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Scroll
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import api from '@/src/services/api';
+import { ErrorFallback } from '@/components/error-fallback';
 
 interface WeatherData {
   city: string;
+  country?: string;
   temperature_c: number | null;
   description: string;
+  condition?: string;
   humidity?: number;
   wind_speed?: number;
   feels_like_c?: number;
+  pressure?: number;
+  clouds?: number;
+  rain_mm?: number | null;
+  sunrise?: number;
+  sunset?: number;
 }
 
 export default function WeatherScreen() {
@@ -19,6 +27,7 @@ export default function WeatherScreen() {
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   const fetchWeather = async (targetCity: string) => {
     setLoading(true);
@@ -39,13 +48,19 @@ export default function WeatherScreen() {
 
   useEffect(() => {
     fetchWeather(currentCity);
-  }, [currentCity]);
+  }, [currentCity, retryCount]);
 
   const handleSearch = () => {
     if (cityInput.trim()) {
       setCurrentCity(cityInput.trim());
       Keyboard.dismiss();
     }
+  };
+
+  const formatTime = (timestamp?: number) => {
+    if (!timestamp) return '--';
+    const date = new Date(timestamp * 1000);
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
   const getFarmingRecommendation = (data: WeatherData) => {
@@ -94,14 +109,14 @@ export default function WeatherScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Weather Forecast 🌦</Text>
-        <Text style={styles.headerSub}>Real-time agricultural updates</Text>
+        <Text style={styles.headerSub}>Real-time agricultural OpenWeather updates</Text>
       </View>
 
       {/* Search Input */}
       <View style={styles.searchBar}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Search by city (e.g. Punjab, Jaipur)"
+          placeholder="Search by city (e.g. Punjab, Jaipur, Amritsar)"
           placeholderTextColor="#8a9e8f"
           value={cityInput}
           onChangeText={setCityInput}
@@ -119,18 +134,17 @@ export default function WeatherScreen() {
             <Text style={styles.loadingText}>Fetching farm forecast...</Text>
           </View>
         ) : error ? (
-          <View style={styles.errorContainer}>
-            <Ionicons name="alert-circle" size={48} color="#e53935" />
-            <Text style={styles.errorText}>{error}</Text>
-            <Pressable style={styles.retryButton} onPress={() => fetchWeather(currentCity)}>
-              <Text style={styles.retryText}>Try Again</Text>
-            </Pressable>
-          </View>
+          <ErrorFallback 
+            onRetry={() => setRetryCount((prev) => prev + 1)} 
+            message={error} 
+          />
         ) : weather ? (
           <View>
             {/* Main Weather Card */}
             <View style={styles.weatherCard}>
-              <Text style={styles.cityName}>{weather.city}</Text>
+              <Text style={styles.cityName}>
+                {weather.city}{weather.country ? `, ${weather.country}` : ''}
+              </Text>
               <Text style={styles.tempText}>{Math.round(weather.temperature_c ?? 0)}°C</Text>
               <Text style={styles.descText}>{weather.description.toUpperCase()}</Text>
               {weather.feels_like_c !== undefined && (
@@ -138,7 +152,7 @@ export default function WeatherScreen() {
               )}
             </View>
 
-            {/* Detail Metrics */}
+            {/* Detail Metrics Grid 1 */}
             <View style={styles.metricsGrid}>
               <View style={styles.metricItem}>
                 <Ionicons name="water-outline" size={24} color="#1e88e5" />
@@ -151,6 +165,36 @@ export default function WeatherScreen() {
                 <Text style={styles.metricLabel}>Wind Speed</Text>
               </View>
             </View>
+
+            {/* Detail Metrics Grid 2 */}
+            <View style={styles.metricsGrid}>
+              <View style={styles.metricItem}>
+                <Ionicons name="cloud-outline" size={24} color="#78909c" />
+                <Text style={styles.metricVal}>{weather.clouds ?? 0}%</Text>
+                <Text style={styles.metricLabel}>Cloud Coverage</Text>
+              </View>
+              <View style={styles.metricItem}>
+                <Ionicons name="barometer-outline" size={24} color="#fb8c00" />
+                <Text style={styles.metricVal}>{weather.pressure ?? '--'} hPa</Text>
+                <Text style={styles.metricLabel}>Pressure</Text>
+              </View>
+            </View>
+
+            {/* Detail Metrics Grid 3: Sunrise & Sunset */}
+            {(weather.sunrise || weather.sunset) && (
+              <View style={styles.metricsGrid}>
+                <View style={styles.metricItem}>
+                  <Ionicons name="sunny-outline" size={24} color="#f57c00" />
+                  <Text style={styles.metricVal}>{formatTime(weather.sunrise)}</Text>
+                  <Text style={styles.metricLabel}>Sunrise</Text>
+                </View>
+                <View style={styles.metricItem}>
+                  <Ionicons name="moon-outline" size={24} color="#5c6bc0" />
+                  <Text style={styles.metricVal}>{formatTime(weather.sunset)}</Text>
+                  <Text style={styles.metricLabel}>Sunset</Text>
+                </View>
+              </View>
+            )}
 
             {/* Smart Farming Guidance */}
             {recommendation && (

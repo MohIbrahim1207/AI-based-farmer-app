@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import api from '@/src/services/api';
+import { ErrorFallback } from '@/components/error-fallback';
 
 interface MarketItem {
   id: number;
@@ -26,14 +27,18 @@ export default function MarketScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [error, setError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   const fetchMarketPrices = async () => {
+    setLoading(true);
+    setError(false);
     try {
       const response = await api.get('/marketplace');
       setItems(response.data);
       applySearch(searchQuery, response.data);
-    } catch (error) {
-      Alert.alert('Error', 'Could not retrieve market rates.');
+    } catch (err) {
+      setError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -42,7 +47,7 @@ export default function MarketScreen() {
 
   useEffect(() => {
     fetchMarketPrices();
-  }, []);
+  }, [retryCount]);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -119,6 +124,8 @@ export default function MarketScreen() {
           <ActivityIndicator size="large" color="#1b5e20" />
           <Text style={styles.loadingText}>Fetching mandi index...</Text>
         </View>
+      ) : error ? (
+        <ErrorFallback onRetry={() => setRetryCount((prev) => prev + 1)} />
       ) : filteredItems.length === 0 ? (
         <FlatList
           data={[]}

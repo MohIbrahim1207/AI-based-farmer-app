@@ -72,7 +72,7 @@ export default function LoginScreen() {
           )}
 
           <View style={styles.footer}>
-            <Text style={styles.footerText}>Don't have an account? </Text>
+            <Text style={styles.footerText}>{"Don't have an account? "}</Text>
             <Pressable onPress={() => router.push('/(auth)/register')}>
               <Text style={styles.linkText}>Register here</Text>
             </Pressable>
